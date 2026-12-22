@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دفتر الديون</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&family=Reem+Kufi:wght@700&display=swap');
+:root{--bg:#eef5f0;--card:#fff;--ink:#0f2b21;--green:#0d6b47;--gold:#c99a2e;--red:#b3261e;--line:#cfe0d6;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0b1a14;--card:#132a20;--ink:#e8f3ec;--green:#2a9d6f;--gold:#e0b850;--red:#f0776d;--line:#27463a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.8 Tajawal,Tahoma,sans-serif}
+#money{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+#money span{position:absolute;bottom:-60px;opacity:.75;font-weight:700;color:var(--gold);animation:up linear infinite}
+@keyframes up{to{transform:translateY(-115vh) rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#money{display:none}}
+main{position:relative;max-width:640px;margin:auto;padding:16px}
+header{background:#0d5a3d;color:#fff;border-radius:16px;padding:16px;border-bottom:6px solid var(--gold)}
+h1{margin:0;font-family:"Reem Kufi",Tajawal,sans-serif;font-size:2.2rem}
+.sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.box,li,form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.box b{display:block;font-size:1.1rem}
+form{display:grid;gap:8px}
+input,select,button{font:inherit;width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer}.main{background:var(--green);color:#fff;border:0;font-weight:700}
+ul{list-style:none;padding:0}li{margin-bottom:8px}
+.row{display:flex;gap:6px;margin-top:6px}
+.in{color:var(--green)}.out{color:var(--red)}
+</style>
+</head>
+<body>
+<div id="money" aria-hidden="true"></div>
+<main>
+<header><button id="lang" type="button" style="width:auto;float:inline-end"></button><h1 data-t="title"></h1><span data-t="sub"></span></header>
+<div class="sum" id="sum"></div>
+<form id="form">
+<input name="name" data-p="name" required maxlength="40">
+<input name="amount" type="number" min="0.01" step="any" data-p="amount" required>
+<select name="cur" data-a="cur"></select>
+<select name="kind" data-a="kind"><option value="in" data-t="optIn"></option><option value="out" data-t="optOut"></option></select>
+<input name="date" type="date" data-a="date" required>
+<input name="note" data-p="note" maxlength="80">
+<button class="main" data-t="add"></button>
+</form>
+<input id="q" data-p="search" style="margin-top:16px">
+<ul id="list"></ul>
+<div class="row"><button id="exp" data-t="exp"></button><button id="imp" data-t="imp"></button></div>
+<input id="file" type="file" accept=".json" hidden>
+<p id="msg" role="status"></p>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const el=(t,x='',c='')=>{const e=document.createElement(t);e.textContent=x;e.className=c;return e};
+Array(3).fill(['💵','$','🏦','🪙','💰','$','💳','💵','$','🪙','🏦','$']).flat().forEach((x,i)=>{
+ const s=el('span',x);s.style.cssText=`left:${(i*29)%96}%;font-size:${30+i%3*12}px;animation-duration:${12+i%5*3}s;animation-delay:-${(i*7)%23}s`;$('#money').append(s)});
+const L={
+ar:{title:'🏦 دفتر الديون',sub:'حقوقك والتزاماتك في مكان واحد',name:'الاسم',amount:'المبلغ',note:'تفاصيل إضافية (اختياري)',search:'🔎 ابحث بالاسم',cur:'العملة',kind:'نوع الدين',date:'التاريخ',iqd:'دينار عراقي',usd:'دولار أمريكي',optIn:'أقرضتُه مالًا 💰',optOut:'اقترضتُ منه 💸',add:'إضافة',exp:'⬇️ حفظ نسخة',imp:'⬆️ استعادة نسخة',sumIn:'مستحقات لي',sumOut:'ديون عليّ',tagIn:' (أقرضتُه)',tagOut:' (اقترضتُ منه)',left:'المتبقي: ',of:' من أصل ',paid:'✅ مسدَّد بالكامل',pay:'إضافة دفعة',del:'حذف',askPay:'كم مبلغ الدفعة؟',badPay:'يرجى إدخال مبلغ صحيح لا يزيد على المتبقي.',askDel:'هل أنت متأكد من حذف هذا الدين؟',empty:'لا توجد ديون مسجلة بعد. ابدأ بإضافة أول دين.',noSave:'تعذّر حفظ البيانات. يرجى تنزيل نسخة احتياطية.',askImp:'ستُستبدل بياناتك الحالية بالنسخة المختارة. هل تريد المتابعة؟',badFile:'تعذّرت قراءة الملف. اختر نسخة احتياطية صحيحة.',iqdS:' د.ع',other:'English'},
+en:{title:'🏦 Debt Book',sub:'Track what you are owed and what you owe',name:'Person’s name',amount:'Amount',note:'Note (optional)',search:'🔎 Search by name',cur:'Currency',kind:'Debt type',date:'Date',iqd:'Iraqi dinar',usd:'US dollar',optIn:'They owe me 💰',optOut:'I owe them 💸',add:'Add debt',exp:'⬇️ Back up',imp:'⬆️ Restore',sumIn:'Owed to me',sumOut:'I owe',tagIn:' (owes me)',tagOut:' (I owe)',left:'Remaining: ',of:' of ',paid:'✅ Paid',pay:'Record payment',del:'Delete',askPay:'Payment amount?',badPay:'Enter an amount above zero and no more than the remaining balance.',askDel:'Delete this debt?',empty:'No debts yet. Add your first one using the form above.',noSave:'The browser could not save your data. Download a backup.',askImp:'Restoring replaces your current data. Continue?',badFile:'This is not a valid backup file.',iqdS:' IQD',other:'العربية'}};
+let lang='ar';try{lang=localStorage.getItem('lang')==='en'?'en':'ar'}catch(e){}
+let T=L[lang];
+function setLang(){T=L[lang];const d=document.documentElement;d.lang=lang;d.dir=lang==='ar'?'rtl':'ltr';document.title=T.title;
+ for(const [k,p] of [['t','textContent'],['p','placeholder'],['a','ariaLabel']])document.querySelectorAll('[data-'+k+']').forEach(e=>e[p]=T[e.dataset[k]]);
+ const names=new Intl.DisplayNames([lang],{type:'currency'});
+ [...$('#form').cur.options].forEach(o=>o.text=names.of(o.value));
+ $('#lang').textContent=T.other;$('#msg').textContent='';render()}
+const CUR=['IQD','USD','EUR','GBP','TRY','SAR','AED','KWD','QAR','JOD','IRR','EGP'];
+CUR.forEach(c=>$('#form').cur.add(new Option(c,c)));
+let debts=[];
+try{debts=JSON.parse(localStorage.getItem('debts'))||[]}catch(e){}
+const fmt=(n,c)=>n.toLocaleString('en-US',{maximumFractionDigits:2})+(c==='IQD'?T.iqdS:c==='USD'?' $':' '+c);
+function save(){try{localStorage.setItem('debts',JSON.stringify(debts));$('#msg').textContent=''}catch(e){$('#msg').textContent=T.noSave}}
+function render(){
+ $('#sum').replaceChildren(...['in','out'].map(k=>{
+  const box=el('div',k==='in'?T.sumIn:T.sumOut,'box');
+  CUR.filter((c,i)=>i<2||debts.some(d=>d.kind===k&&d.cur===c&&d.amount>d.paid)).forEach(c=>box.append(el('b',fmt(debts.filter(d=>d.kind===k&&d.cur===c).reduce((a,d)=>a+d.amount-d.paid,0),c),k)));
+  return box}));
+ const q=$('#q').value.trim();
+ $('#list').replaceChildren(...debts.filter(d=>d.name.includes(q)).map(d=>{
+  const left=d.amount-d.paid,li=el('li'),row=el('div','','row');
+  li.append(el('strong',d.name+(d.kind==='in'?T.tagIn:T.tagOut)),
+   el('div',left>0?T.left+fmt(left,d.cur)+T.of+fmt(d.amount,d.cur):T.paid,d.kind),
+   el('small',d.date+' '+d.note));
+  const pay=el('button',T.pay),del=el('button',T.del);
+  pay.onclick=()=>{const n=Number(prompt(T.askPay));if(n>0&&n<=left){d.paid=Math.round((d.paid+n)*100)/100;save();render()}else $('#msg').textContent=T.badPay};
+  del.onclick=()=>{if(confirm(T.askDel)){debts.splice(debts.indexOf(d),1);save();render()}};
+  if(left>0)row.append(pay);row.append(del);li.append(row);return li}));
+ if(!debts.length)$('#list').append(el('li',T.empty));
+}
+const today=()=>new Date().toLocaleDateString('en-CA');
+$('#form').date.value=today();
+$('#form').onsubmit=e=>{e.preventDefault();
+ const d=Object.fromEntries(new FormData(e.target));
+ d.amount=Number(d.amount);d.paid=0;debts.unshift(d);save();render();e.target.reset();e.target.date.value=today()};
+$('#q').oninput=render;
+$('#exp').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(debts)],{type:'application/json'}));a.download='debts.json';a.click()};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{
+ const data=JSON.parse(await e.target.files[0].text());
+ if(!Array.isArray(data)||!data.every(d=>typeof d.name==='string'&&typeof d.amount==='number'&&typeof d.paid==='number'))throw 0;
+ if(confirm(T.askImp)){debts=data;save();render()}
+}catch(x){$('#msg').textContent=T.badFile}e.target.value=''};
+$('#lang').onclick=()=>{lang=lang==='ar'?'en':'ar';try{localStorage.setItem('lang',lang)}catch(e){}setLang()};
+setLang();
+</script>
+</body>
+</html>
